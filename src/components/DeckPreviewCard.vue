@@ -11,12 +11,20 @@ const props = withDefaults(defineProps<{
     dateValue?: string | null
     showDescription?: boolean
     showVisibility?: boolean
+    showDeleteAction?: boolean
+    deleting?: boolean
 }>(), {
     dateLabel: 'Updated',
     dateValue: null,
     showDescription: false,
-    showVisibility: false
+    showVisibility: false,
+    showDeleteAction: false,
+    deleting: false
 })
+
+defineEmits<{
+    delete: [deck: DeckSummaryModel]
+}>()
 
 const displayDate = computed(() => props.dateValue || props.deck.updatedAt || props.deck.createdAt)
 
@@ -66,10 +74,22 @@ function hideBrokenCover(event: Event) {
                 <span>
                     {{ dateLabel }} {{ formatDisplayDate(displayDate) }}
                 </span>
-                <span>
+                <span v-if="!showDeleteAction">
                     <i class="fa-solid fa-eye"></i>
                     {{ formatViews(deck.viewCount) }}
                 </span>
+                <button
+                    v-if="showDeleteAction"
+                    class="delete-deck-button"
+                    type="button"
+                    :disabled="deleting"
+                    title="Delete deck"
+                    aria-label="Delete deck"
+                    @click.prevent.stop="$emit('delete', deck)"
+                >
+                    <span v-if="deleting" class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                    <i v-else class="fa-solid fa-trash"></i>
+                </button>
             </div>
         </div>
     </RouterLink>
@@ -188,6 +208,28 @@ function hideBrokenCover(event: Event) {
     font-size: 0.75rem;
     gap: 0.75rem;
     justify-content: space-between;
+}
+
+.delete-deck-button {
+    align-items: center;
+    background: rgba(220, 53, 69, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    border-radius: 4px;
+    color: #ffffff;
+    display: inline-flex;
+    height: 28px;
+    justify-content: center;
+    padding: 0;
+    width: 30px;
+}
+
+.delete-deck-button:hover {
+    background: #dc3545;
+}
+
+.delete-deck-button:disabled {
+    cursor: wait;
+    opacity: 0.75;
 }
 
 @media (max-width: 575.98px) {

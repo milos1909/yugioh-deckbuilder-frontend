@@ -16,3 +16,5 @@ export function setFallbackImage(event: Event) {
     img.onerror = null
     img.src = '/back_high.jpg'
 }
+
+

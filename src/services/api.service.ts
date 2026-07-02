@@ -12,7 +12,13 @@ const client = axios.create({
 })
 
 export class ApiService {
-    static async useAxios<T>(url: string, method: HttpMethod = 'get', payload: any = {}, authMode: AuthMode = 'required', retry = true): Promise<any> {
+    static async useAxios<T>(
+        url: string, 
+        method: HttpMethod = 'get', 
+        payload: any = {}, 
+        authMode: AuthMode = 'required', 
+        retry = true
+    ): Promise<any> {
         const accessToken = authMode === 'none' ? null : AuthService.getAccessToken()
         const headers: Record<string, string> = {
             'Accept': 'application/json'

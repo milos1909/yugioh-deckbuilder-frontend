@@ -3,7 +3,12 @@ import type { DeckDetailsResponse, DeckMetadataInput } from "@/models/deck.model
 
 
 export class DeckService {
-    static async getDecks(name: string, sortBy: 'createdAt' | 'viewCount', limit: number, offset: number) {
+    static async getDecks(
+        name: string, 
+        sortBy: 'createdAt' | 'viewCount', 
+        limit: number, 
+        offset: number
+    ) {
         const params = new URLSearchParams({
             name,
             sortBy,
@@ -32,5 +37,9 @@ export class DeckService {
 
     static async updateMetadata(id: number, obj: DeckMetadataInput) {
         return await ApiService.useAxios(`/deck/update-metadata/${id}`, 'patch', obj)
+    }
+
+    static async deleteDeck(id: number) {
+        return await ApiService.useAxios(`/deck/${id}/delete`, 'delete')
     }
 }

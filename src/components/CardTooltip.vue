@@ -9,6 +9,8 @@ const props = defineProps<{
   card: CardModel
 }>()
 
+// Helper functions within component
+
 const visible = ref(false)
 const tooltipStyle = ref({
   left: '0px',
@@ -73,6 +75,8 @@ function showTooltip(event: MouseEvent) {
 function hideTooltip() {
   visible.value = false
 }
+//#endregion
+
 </script>
 
 <template>

@@ -5,6 +5,8 @@ import { formatDisplayDate } from '@/helpers/date'
 import { useAuth } from '@/hooks/auth.hook'
 import type { InvoiceModel } from '@/models/invoice.model'
 import type { UserModel } from '@/models/user.model'
+import type { DeckSummaryModel } from '@/models/deck.model'
+import { DeckService } from '@/services/deck.service'
 import { UserService } from '@/services/user.service'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
@@ -15,6 +17,7 @@ const { auth } = useAuth()
 const user = ref<UserModel | null>(null)
 const loading = ref(true)
 const loadError = ref(false)
+const deletingDeckId = ref<number | null>(null)
 
 const decks = computed(() => user.value?.decks ?? [])
 const invoices = computed(() => user.value?.invoices ?? [])
@@ -37,6 +40,22 @@ function formatCurrency(value: number) {
         style: 'currency',
         currency: 'EUR'
     }).format(value)
+}
+
+async function deleteDeck(deck: DeckSummaryModel) {
+    if (!user.value || deletingDeckId.value) return
+    if (!confirm(`Delete "${deck.name}" from your collection?`)) return
+
+    deletingDeckId.value = deck.id
+
+    try {
+        await DeckService.deleteDeck(deck.id)
+        user.value.decks = user.value.decks.filter(userDeck => userDeck.id !== deck.id)
+    } catch {
+        alert('Deck could not be deleted.')
+    } finally {
+        deletingDeckId.value = null
+    }
 }
 
 onMounted(async () => {
@@ -122,6 +141,9 @@ onMounted(async () => {
                             date-label="Updated"
                             :date-value="deck.updatedAt || deck.createdAt"
                             show-visibility
+                            show-delete-action
+                            :deleting="deletingDeckId === deck.id"
+                            @delete="deleteDeck"
                         />
                     </div>
 
