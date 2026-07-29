@@ -6,12 +6,15 @@ This repository contains the client-side application built with Vue 3 and TypeSc
 
 ## Features
 
-- Browse and search cards
+- Browse and search Yu-Gi-Oh! cards
 - View detailed card information
+- Browse and view card set information
+- Purchase cards and card sets
+- View invoice details and purchase history
 - Browse public decks
 - Build and manage decks
 - Manage user collections
-- User authentication interface
+- User authentication and protected functionality
 - Responsive user interface
 - Communication with backend REST API
 
@@ -30,10 +33,6 @@ This frontend application communicates with the DeckForge backend API.
 Backend repository:
 
 https://github.com/milos1909/deckforge-backend
-
-## License
-
-This project is licensed under the MIT License.
 
 ## Project Setup
 
