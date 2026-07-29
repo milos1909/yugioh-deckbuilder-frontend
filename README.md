@@ -1,29 +1,43 @@
-# deckforge-frontend
+# DeckForge Frontend
 
-This template should help get you started developing with Vue 3 in Vite.
+Frontend application for **DeckForge**, a web platform designed to support Yu-Gi-Oh! players with deck building, card browsing, collection management, and shop functionality.
 
-## Recommended IDE Setup
+This repository contains the client-side application built with Vue 3 and TypeScript.
 
-[VS Code](https://code.visualstudio.com/) + [Vue (Official)](https://marketplace.visualstudio.com/items?itemName=Vue.volar) (and disable Vetur).
+## Features
 
-## Recommended Browser Setup
+- Browse and search cards
+- View detailed card information
+- Browse public decks
+- Build and manage decks
+- Manage user collections
+- User authentication interface
+- Responsive user interface
+- Communication with backend REST API
 
-- Chromium-based browsers (Chrome, Edge, Brave, etc.):
-  - [Vue.js devtools](https://chromewebstore.google.com/detail/vuejs-devtools/nhdogjmejiglipccpnnnanhbledajbpd)
-  - [Turn on Custom Object Formatter in Chrome DevTools](http://bit.ly/object-formatters)
-- Firefox:
-  - [Vue.js devtools](https://addons.mozilla.org/en-US/firefox/addon/vue-js-devtools/)
-  - [Turn on Custom Object Formatter in Firefox DevTools](https://fxdx.dev/firefox-devtools-custom-object-formatters/)
+## Technologies
 
-## Type Support for `.vue` Imports in TS
+- Vue 3
+- TypeScript
+- Bootstrap
+- Axios
+- Vue Router
 
-TypeScript cannot handle type information for `.vue` imports by default, so we replace the `tsc` CLI with `vue-tsc` for type checking. In editors, we need [Volar](https://marketplace.visualstudio.com/items?itemName=Vue.volar) to make the TypeScript language service aware of `.vue` types.
+## Backend
 
-## Customize configuration
+This frontend application communicates with the DeckForge backend API.
 
-See [Vite Configuration Reference](https://vite.dev/config/).
+Backend repository:
+
+https://github.com/milos1909/deckforge-backend
+
+## License
+
+This project is licensed under the MIT License.
 
 ## Project Setup
+
+### Install dependencies
 
 ```sh
 bun install
@@ -32,7 +46,7 @@ bun install
 ### Compile and Hot-Reload for Development
 
 ```sh
-bun dev
+bun run dev
 ```
 
 ### Type-Check, Compile and Minify for Production
