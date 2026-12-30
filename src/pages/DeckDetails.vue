@@ -2,12 +2,11 @@
 import CardTooltip from '@/components/CardTooltip.vue'
 import Loading from '@/components/Loading.vue'
 import { formatDisplayDate } from '@/helpers/date'
-import { getDeckTotalPrice, getMainDeckTypeCounts, sortDeckCardModels } from '@/helpers/deck'
+import { expandSection, getMainDeckTypeCounts, sortCardsForDeck } from '@/helpers/deck'
 import { getCardImage, getCroppedCardImage, setFallbackImage } from '@/helpers/image'
 import { useAuth } from '@/hooks/auth.hook'
 import { DECK_TYPE_LABELS, type DeckCardModel, type DeckModel, type DeckType, type DeckZone } from '@/models/deck.model'
 import { DeckService } from '@/services/deck.service'
-import { InvoiceService } from '@/services/invoice.service'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -22,7 +21,6 @@ const loadError = ref(false)
 const editingMetadata = ref(false)
 const savingMetadata = ref(false)
 const copyingDeck = ref(false)
-const buyingDeck = ref(false)
 const saveError = ref('')
 
 const nameInput = ref('')
@@ -34,9 +32,7 @@ const deckTypeInput = ref<DeckType>('casual')
 const mainDeck = computed(() => cardsInZone('main'))
 const extraDeck = computed(() => cardsInZone('extra'))
 const sideDeck = computed(() => cardsInZone('side'))
-const allDeckCards = computed(() => (deck.value?.deckCards ?? []).map(deckCard => deckCard.card))
-const deckTotalPrice = computed(() => getDeckTotalPrice(allDeckCards.value))
-const mainDeckTypeCounts = computed(() => getMainDeckTypeCounts(mainDeck.value.map(deckCard => deckCard.card)))
+const mainDeckTypeCounts = computed(() => getMainDeckTypeCounts(mainDeck.value))
 
 const coverOptions = computed(() => {
     const uniqueCards = new Map<number, DeckCardModel['card']>()
@@ -49,15 +45,11 @@ const coverOptions = computed(() => {
 })
 
 function cardsInZone(zone: DeckZone) {
-    return (deck.value?.deckCards ?? []).filter(deckCard => deckCard.type === zone)
+    return sortCardsForDeck(expandSection(deck.value?.deckCards ?? [], zone))
 }
 
 function formatViews(value: number) {
     return `${value.toLocaleString()} ${value === 1 ? 'view' : 'views'}`
-}
-
-function formatDeckPrice(value: number) {
-    return value.toFixed(2)
 }
 
 function hideBrokenCover(event: Event) {
@@ -96,9 +88,7 @@ async function loadDeck() {
 
     try {
         const rsp = await DeckService.getDeckById(id)
-        const loadedDeck = rsp.data.deck
-        loadedDeck.deckCards = sortDeckCardModels(loadedDeck.deckCards)
-        deck.value = loadedDeck
+        deck.value = rsp.data.deck
         canEdit.value = rsp.data.canEdit
     } catch {
         loadError.value = true
@@ -158,26 +148,6 @@ async function copyDeck() {
     }
 }
 
-async function buyDeck() {
-    if (!deck.value) return
-
-    if (!auth.value) {
-        alert('You must be logged in to buy decks.')
-        return
-    }
-
-    buyingDeck.value = true
-
-    try {
-        await InvoiceService.addDeckToCart(deck.value.id)
-        alert('Deck added to cart.')
-    } catch {
-        alert('Deck could not be added to cart.')
-    } finally {
-        buyingDeck.value = false
-    }
-}
-
 onMounted(loadDeck)
 
 watch(() => route.params.id, loadDeck)
@@ -223,18 +193,11 @@ watch(() => route.params.id, loadDeck)
                         </p>
 
                         <div class="deck-summary">
-                            <span><i class="fa-solid fa-cart-shopping"></i> {{ formatDeckPrice(deckTotalPrice) }} €</span>
                             <span><i class="fa-solid fa-eye"></i> {{ formatViews(deck.viewCount) }}</span>
                             <span>Updated {{ formatDisplayDate(deck.updatedAt || deck.createdAt, 'Not available') }}</span>
                         </div>
 
                         <div class="overview-actions">
-                            <button class="btn btn-success btn-sm" type="button" :disabled="buyingDeck" @click="buyDeck">
-                                <span v-if="buyingDeck" class="spinner-border spinner-border-sm" aria-hidden="true"></span>
-                                <i v-else class="fa-solid fa-cart-shopping"></i>
-                                Buy deck
-                            </button>
-
                             <button class="btn btn-primary btn-sm" type="button" :disabled="copyingDeck" @click="copyDeck">
                                 <span v-if="copyingDeck" class="spinner-border spinner-border-sm" aria-hidden="true"></span>
                                 <i v-else class="fa-solid fa-copy"></i>
@@ -359,9 +322,9 @@ watch(() => route.params.id, loadDeck)
                         <span :class="{ 'deck-count-invalid': mainDeck.length < 40 }">{{ mainDeck.length }}/60</span>
                     </div>
                     <div v-if="mainDeck.length" class="deck-card-grid">
-                        <CardTooltip v-for="deckCard in mainDeck" :key="deckCard.id" :card="deckCard.card">
-                            <RouterLink :to="`/card/${deckCard.card.id}`" class="deck-card-link">
-                                <img :src="getCardImage(deckCard.card.id)" :alt="deckCard.card.name" @error="setFallbackImage">
+                        <CardTooltip v-for="(card, index) in mainDeck" :key="`${card.id}-${index}`" :card="card">
+                            <RouterLink :to="`/card/${card.id}`" class="deck-card-link">
+                                <img :src="getCardImage(card.id)" :alt="card.name" @error="setFallbackImage">
                             </RouterLink>
                         </CardTooltip>
                     </div>
@@ -374,9 +337,9 @@ watch(() => route.params.id, loadDeck)
                         <span>{{ extraDeck.length }}/15</span>
                     </div>
                     <div v-if="extraDeck.length" class="deck-card-grid">
-                        <CardTooltip v-for="deckCard in extraDeck" :key="deckCard.id" :card="deckCard.card">
-                            <RouterLink :to="`/card/${deckCard.card.id}`" class="deck-card-link">
-                                <img :src="getCardImage(deckCard.card.id)" :alt="deckCard.card.name" @error="setFallbackImage">
+                        <CardTooltip v-for="(card, index) in extraDeck" :key="`${card.id}-${index}`" :card="card">
+                            <RouterLink :to="`/card/${card.id}`" class="deck-card-link">
+                                <img :src="getCardImage(card.id)" :alt="card.name" @error="setFallbackImage">
                             </RouterLink>
                         </CardTooltip>
                     </div>
@@ -389,9 +352,9 @@ watch(() => route.params.id, loadDeck)
                         <span>{{ sideDeck.length }}/15</span>
                     </div>
                     <div v-if="sideDeck.length" class="deck-card-grid">
-                        <CardTooltip v-for="deckCard in sideDeck" :key="deckCard.id" :card="deckCard.card">
-                            <RouterLink :to="`/card/${deckCard.card.id}`" class="deck-card-link">
-                                <img :src="getCardImage(deckCard.card.id)" :alt="deckCard.card.name" @error="setFallbackImage">
+                        <CardTooltip v-for="(card, index) in sideDeck" :key="`${card.id}-${index}`" :card="card">
+                            <RouterLink :to="`/card/${card.id}`" class="deck-card-link">
+                                <img :src="getCardImage(card.id)" :alt="card.name" @error="setFallbackImage">
                             </RouterLink>
                         </CardTooltip>
                     </div>

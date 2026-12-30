@@ -16,7 +16,6 @@ const sortBy = ref<'createdAt' | 'viewCount'>('createdAt')
 const PAGE_SIZE = 12
 
 const {
-    offset,
     currentPage,
     totalResults,
     totalPages,
@@ -28,10 +27,10 @@ async function loadDecks() {
     loading.value = true
 
     try {
-        const rsp = await DeckService.getDecks(search.value, sortBy.value, PAGE_SIZE, offset.value)
+        const rsp = await DeckService.getDecks(search.value, sortBy.value, currentPage.value - 1, PAGE_SIZE)
 
         decks.value = rsp.data.decks
-        totalResults.value = rsp.data.count
+        totalResults.value = rsp.data.totalElements
     } finally {
         loading.value = false
     }

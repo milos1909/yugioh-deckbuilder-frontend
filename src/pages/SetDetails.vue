@@ -2,103 +2,75 @@
 import CardTooltip from '@/components/CardTooltip.vue'
 import Loading from '@/components/Loading.vue'
 import { getCardImage, getSetImage, setFallbackImage } from '@/helpers/image'
-import { useAuth } from '@/hooks/auth.hook'
-import type { CardModel } from '@/models/card.model'
-import type { SetModel } from '@/models/set.model'
-
-import { InvoiceService } from '@/services/invoice.service'
+import type { RarityGroup, SetModel } from '@/models/set.model'
 import { SetService } from '@/services/set.service'
-import { onMounted, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-
-type RarityGroup = {
-    rarity: string
-    rarityCode: string | null
-    cards: CardModel[]
-}
+import { ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 
 const route = useRoute()
-const router = useRouter()
-
-const { auth, logout } = useAuth()
-
-const setName = route.params.setName
 
 const set = ref<SetModel>()
 const rarityGroups = ref<RarityGroup[]>([])
-const loading = ref(false)
+const loading = ref(true)
 
-async function loadSet() {
+watch(() => route.params.setName, async (setName, _, onCleanup) => {
+    let active = true
+    onCleanup(() => { active = false })
     loading.value = true
 
     try {
-        const rsp = await SetService.getSetByName(String(setName))
-
-        set.value = rsp.data.set_details
-        rarityGroups.value = rsp.data.rarity_groups ?? []
+        const { data } = await SetService.getSetByName(String(setName))
+        if (!active) return
+        set.value = data.set_details
+        rarityGroups.value = data.rarity_groups
+    } catch {
+        if (active) set.value = undefined
     } finally {
-        loading.value = false
+        if (active) loading.value = false
     }
-}
-
-function addToCart(setName: string) {
-    if (!auth.value) {
-        alert('You must be logged in in order to buy items')
-        return
-    }
-
-    if (!confirm(`Add ${setName} to cart`)) return
-
-    InvoiceService.addSetToCart(setName)
-        .then(() => router.push('/cart'))
-        .catch(e => logout(e))
-}
-
-onMounted(loadSet)
+}, { immediate: true })
 </script>
 
 <template>
     <Loading v-if="loading" />
 
+    <div v-else-if="!set" class="empty-state text-center">
+        <div>
+            <h1 class="h4 fw-bold">Set details unavailable</h1>
+            <RouterLink to="/card-catalogue">Browse the card catalogue</RouterLink>
+        </div>
+    </div>
+
     <div v-else class="set-details-page">
         <div class="container pb-3 pb-lg-5">
-            <section class="product-section">
+            <section class="set-section">
                 <div class="row g-5 justify-content-center align-items-start">
                     <div class="col-12 col-lg-4 text-center">
                         <img
-                            :src="getSetImage(String(set?.setCode))"
-                            :alt="set?.setName"
+                            :src="getSetImage(set.setCode)"
+                            :alt="set.setName"
                             class="set-image"
                             @error="setFallbackImage"
                         >
                     </div>
 
                     <div class="col-12 col-lg-5">
-                        <h1 class="product-title mb-4">{{ set?.setName }}</h1>
+                        <h1 class="set-title mb-4">{{ set.setName }}</h1>
 
                         <div class="detail-list">
                             <div class="detail-row">
                                 <strong>Set Size</strong>
-                                <span>{{ set?.numOfCards }}</span>
+                                <span>{{ set.numOfCards }}</span>
                             </div>
                             <div class="detail-row">
                                 <strong>Set Code</strong>
-                                <span>{{ set?.setCode }}</span>
+                                <span>{{ set.setCode }}</span>
                             </div>
                             <div class="detail-row">
                                 <strong>Launch Date</strong>
-                                <span>{{ set?.tcgDate }}</span>
-                            </div>
-                            <div class="detail-row">
-                                <strong>Price</strong>
-                                <span>{{ set?.price }} EUR</span>
+                                <span>{{ set.tcgDate }}</span>
                             </div>
                         </div>
-
-                        <button type="button" class="btn btn-success btn-lg mt-4" @click="addToCart(set!.setName)">
-                            <i class="fa-solid fa-cart-shopping"></i>
-                            Add to cart
-                        </button>
                     </div>
                 </div>
             </section>
@@ -148,7 +120,7 @@ onMounted(loadSet)
         overflow-x: hidden;
     }
 
-    .product-section {
+    .set-section {
         background: #ffffff;
         border-bottom: 3px solid #b98b2f;
         margin-left: calc(50% - 50vw);
@@ -158,7 +130,7 @@ onMounted(loadSet)
         width: 100vw;
     }
 
-    .product-section > .row {
+    .set-section > .row {
         margin-left: auto;
         margin-right: auto;
         max-width: 1140px;
@@ -172,7 +144,7 @@ onMounted(loadSet)
         object-fit: contain;
     }
 
-    .product-title {
+    .set-title {
         color: #1c2d73;
         font-family: Georgia, "Times New Roman", serif;
         font-size: clamp(2.25rem, 5vw, 3.25rem);
@@ -297,7 +269,7 @@ onMounted(loadSet)
             text-align: left;
         }
 
-        .product-section {
+        .set-section {
             padding-bottom: 2.5rem;
         }
 

@@ -2,18 +2,16 @@
 import Loading from '@/components/Loading.vue'
 import CardTooltip from '@/components/CardTooltip.vue'
 import PaginationControls from '@/components/PaginationControls.vue'
-import { getDeckTotalPrice, getMainDeckTypeCounts, sortCardsForDeck } from '@/helpers/deck'
+import { expandSection, getMainDeckTypeCounts, groupSection, isExtraDeckCard, sortCardsForDeck } from '@/helpers/deck'
 import { getCardImage, setFallbackImage } from '@/helpers/image'
 import type { CardModel } from '@/models/card.model'
-import type { DeckCardModel } from '@/models/deck.model'
+import type { DeckRequest, DeckZone } from '@/models/deck.model'
 import { computed, onMounted, ref, watch } from 'vue'
 import { DeckService } from '@/services/deck.service'
 import { useAuth }  from '@/hooks/auth.hook'
 import { useCardSearch } from '@/hooks/cardSearch.hook'
 import { usePagination } from '@/hooks/pagination.hook'
 import { useRoute, useRouter } from 'vue-router'
-
-type DeckZone = 'main' | 'extra' | 'side'
 
 const { auth } = useAuth()
 const route = useRoute()
@@ -22,6 +20,11 @@ const router = useRouter()
 const deckId = ref<number | null>(null)
 const deckName = ref('New Deck')
 const editingDeckName = ref(false)
+const loadingDeck = ref(false)
+const saving = ref(false)
+const loadError = ref('')
+const saveError = ref('')
+const saved = ref(false)
 
 const mainDeck = ref<CardModel[]>([])
 const extraDeck = ref<CardModel[]>([])
@@ -33,7 +36,6 @@ const allDeckCards = computed(() => [
   ...sideDeck.value
 ])
 
-const deckTotalPrice = computed(() => getDeckTotalPrice(allDeckCards.value))
 const mainDeckTypeCounts = computed(() => getMainDeckTypeCounts(mainDeck.value))
 
 const PAGE_SIZE = 21
@@ -55,6 +57,7 @@ const {
 const {
   cards,
   loading,
+  searchError,
   search,
   selectedType,
   selectedArchetype,
@@ -88,34 +91,45 @@ const {
 } = useCardSearch(pagination)
 
 async function loadExistingDeck() {
-  const id = Number(route.params.id)
+  const param = route.params.id
+  const id = Number(param)
+  if (id === deckId.value) return
 
-  if (!id || !Number.isInteger(id) || id <= 0) return
+  loadError.value = ''
+  saveError.value = ''
+  saved.value = false
+  editingDeckName.value = false
+  loadingDeck.value = false
+  deckId.value = null
+  deckName.value = 'New Deck'
+  mainDeck.value = []
+  extraDeck.value = []
+  sideDeck.value = []
+  if (!param) return
+  if (!Number.isInteger(id) || id <= 0) {
+    loadError.value = 'Invalid deck ID.'
+    return
+  }
 
+  loadingDeck.value = true
   try {
-    const rsp = await DeckService.getDeckById(id)
-
-    if (!rsp.data.canEdit) {
-      alert('You can only edit cards in your own decks.')
-      await router.push(`/deck/${id}`)
+    const { data } = await DeckService.getDeckById(id)
+    if (route.params.id !== param) return
+    if (!data.canEdit) {
+      await router.replace(`/deck/${id}`)
       return
     }
 
-    const loadedDeck = rsp.data.deck
-
-    deckId.value = loadedDeck.id
-    deckName.value = loadedDeck.name
-    mainDeck.value = loadedDeck.deckCards.filter((deckCard: DeckCardModel) => deckCard.type === 'main').map((deckCard: DeckCardModel) => deckCard.card)
-    extraDeck.value = loadedDeck.deckCards.filter((deckCard: DeckCardModel) => deckCard.type === 'extra').map((deckCard: DeckCardModel) => deckCard.card)
-    sideDeck.value = loadedDeck.deckCards.filter((deckCard: DeckCardModel) => deckCard.type === 'side').map((deckCard: DeckCardModel) => deckCard.card)
+    deckId.value = data.deck.id
+    deckName.value = data.deck.name
+    mainDeck.value = expandSection(data.deck.deckCards, 'main')
+    extraDeck.value = expandSection(data.deck.deckCards, 'extra')
+    sideDeck.value = expandSection(data.deck.deckCards, 'side')
   } catch {
-    alert('Deck could not be opened in the builder.')
-    await router.push('/deckbuilder')
+    if (route.params.id === param) loadError.value = 'This deck could not be opened for editing.'
+  } finally {
+    if (route.params.id === param) loadingDeck.value = false
   }
-}
-
-function isExtraDeckCard(card: CardModel) {
-  return ['Fusion', 'Synchro', 'Xyz', 'Link'].some((type) => card.type.includes(type))
 }
 
 function cardsForZone(zone: DeckZone) {
@@ -166,39 +180,55 @@ function sortDecks() {
   sideDeck.value = sortCardsForDeck(sideDeck.value)
 }
 
-function formatDeckPrice(value: number) {
-  return value.toFixed(2)
-}
-
 function finishDeckNameEdit() {
   deckName.value = deckName.value.trim() || 'New Deck'
   editingDeckName.value = false
 }
 
 async function saveDeck() {
-  if(!auth.value) {
-    alert('You must be logged in to save your deck')
+  if (saving.value || loadingDeck.value || loadError.value) return
+  if (!auth.value) {
+    saveError.value = 'You must be logged in to save your deck.'
     return
   }
 
-  const payload = {
+  finishDeckNameEdit()
+  const payload: DeckRequest = {
     name: deckName.value,
     cards: [
-      ...mainDeck.value.map(card => ({ id: card.id, type: 'main' })),
-      ...extraDeck.value.map(card => ({ id: card.id, type: 'extra' })),
-      ...sideDeck.value.map(card => ({ id: card.id, type: 'side' }))
+      ...groupSection(mainDeck.value, 'main'),
+      ...groupSection(extraDeck.value, 'extra'),
+      ...groupSection(sideDeck.value, 'side')
     ]
   }
 
-  if (deckId.value) {
-    await DeckService.updateDeck(deckId.value, payload)
-    alert('Updated')
-  } else {
-    const rsp = await DeckService.createDeck(payload)
-    deckId.value = rsp.data.id
-    alert('Created')
+  const currentRoute = route.fullPath
+  saving.value = true
+  saveError.value = ''
+  saved.value = false
+  try {
+    if (deckId.value) {
+      await DeckService.updateDeck(deckId.value, payload)
+    } else {
+      const { data } = await DeckService.createDeck(payload)
+      if (route.fullPath !== currentRoute) return
+      deckId.value = data.id
+      await router.replace(`/deckbuilder/${data.id}`)
+    }
+    saved.value = Number(route.params.id) === deckId.value
+  } catch (error) {
+    if (route.fullPath !== currentRoute) return
+    saveError.value = error instanceof Error ? error.message : 'Deck could not be saved.'
+  } finally {
+    saving.value = false
   }
 }
+
+watch(() => route.params.id, loadExistingDeck, { immediate: true })
+watch([deckName, allDeckCards], () => {
+  saved.value = false
+  saveError.value = ''
+})
 
 watch(selectedType, async () => {
   resetTypeSpecificFilters()
@@ -209,7 +239,6 @@ watch(selectedType, async () => {
 watch(currentPage, loadCards)
 
 onMounted(async () => {
-  await loadExistingDeck()
   await loadFilterOptions()
   await loadCards()
 })
@@ -223,7 +252,11 @@ onMounted(async () => {
           <p class="text-secondary mb-0">Build, organize, and perfect your Yu-Gi-Oh! deck.</p>
       </div>
 
-      <div class="row g-4 align-items-start">
+      <Loading v-if="loadingDeck" />
+      <div v-else-if="loadError" class="alert alert-danger" role="alert">
+        {{ loadError }} <RouterLink to="/deckbuilder">Start a new deck</RouterLink>
+      </div>
+      <div v-else class="row g-4 align-items-start" :inert="saving">
         <section class="col-12 col-xl-7">
           <div class="p-3">
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
@@ -246,22 +279,22 @@ onMounted(async () => {
                 <p class="text-secondary small mb-0">Tip: Click on a card to add/remove, right click adds card to side deck</p>
               </div>
               <div class="deck-actions">
-                <div class="deck-price-summary" title="Total deck price">
-                  <i class="fa-solid fa-cart-shopping"></i>
-                  <span>{{ formatDeckPrice(deckTotalPrice) }} €</span>
-                </div>
-
                 <button type="button" class="btn btn-outline-secondary btn-sm" @click="sortDecks">
                   <i class="fa-solid fa-arrow-down-wide-short"></i>
                   Sort
                 </button>
 
-                <button type="button" class="btn btn-success btn-sm" @click="saveDeck()">
+                <button type="button" class="btn btn-success btn-sm" :disabled="saving" @click="saveDeck">
                   <i class="fa-solid fa-floppy-disk"></i>
-                  Save
+                  {{ saving ? 'Saving…' : 'Save' }}
                 </button>
               </div>
             </div>
+
+            <div v-if="saveError" class="alert alert-danger" role="alert">{{ saveError }}</div>
+            <p v-else-if="saved" class="text-success small" role="status">
+              Deck saved. <RouterLink :to="`/deck/${deckId}`">View deck</RouterLink>
+            </p>
 
             <div class="deck-zone">
               <div class="zone-header bg-dark">
@@ -421,6 +454,7 @@ onMounted(async () => {
             <div v-if="loading" class="loading-state">
               <Loading />
             </div>
+            <div v-else-if="searchError" class="alert alert-danger" role="alert">{{ searchError }}</div>
             <div v-else-if="cards.length" class="card-search-grid">
               <CardTooltip v-for="card in cards" :key="card.id" :card="card">
                 <button
@@ -535,20 +569,6 @@ onMounted(async () => {
   align-items: center;
   display: flex;
   gap: 0.5rem;
-}
-
-.deck-price-summary {
-  align-items: center;
-  color: #172033;
-  display: inline-flex;
-  font-size: 0.9rem;
-  font-weight: 700;
-  gap: 0.35rem;
-  white-space: nowrap;
-}
-
-.deck-price-summary i {
-  color: #198754;
 }
 
 .zone-title-group {

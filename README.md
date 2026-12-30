@@ -1,6 +1,6 @@
 # DeckForge Frontend
 
-Frontend application for **DeckForge**, a web platform designed to support Yu-Gi-Oh! players with deck building, card browsing, collection management, and shop functionality.
+Build, manage and share Yu-Gi-Oh! decks with **DeckForge**.
 
 This repository contains the client-side application built with Vue 3 and TypeScript.
 
@@ -8,12 +8,9 @@ This repository contains the client-side application built with Vue 3 and TypeSc
 
 - Browse and search Yu-Gi-Oh! cards
 - View detailed card information
-- Browse and view card set information
-- Purchase cards and card sets
-- View invoice details and purchase history
 - Browse public decks
 - Build and manage decks
-- Manage user collections
+- Copy public decks into your personal collection
 - User authentication and protected functionality
 - Responsive user interface
 - Communication with backend REST API
@@ -28,11 +25,8 @@ This repository contains the client-side application built with Vue 3 and TypeSc
 
 ## Backend
 
-This frontend application communicates with the DeckForge backend API.
-
-Backend repository:
-
-https://github.com/milos1909/deckforge-backend
+The Vue app connects to the Spring Boot backend at `http://localhost:8080` by default.
+Set `VITE_API_URL` to use a different backend address.
 
 ## Project Setup
 

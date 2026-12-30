@@ -10,7 +10,6 @@ import type { CardModel } from '@/models/card.model'
 import type { DeckSummaryModel } from '@/models/deck.model'
 import type { SetModel } from '@/models/set.model'
 import { CardService } from '@/services/card.service'
-import { InvoiceService } from '@/services/invoice.service'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
@@ -20,19 +19,14 @@ const featuredDecks = ref<DeckSummaryModel[]>([])
 const sets = ref<SetModel[]>([])
 const loading = ref(false)
 const setsLoading = ref(false)
-const addingToCart = ref(false)
+const setsError = ref(false)
+const decksLoading = ref(false)
+const decksError = ref(false)
 
 const SET_PAGE_SIZE = 4
 const setPagination = usePagination(SET_PAGE_SIZE)
 
 const cardId = computed(() => Number(route.params.id))
-
-const cardPrice = computed(() => Number(card.value?.cardmarketPrice ?? 0))
-const canBuyCard = computed(() => cardPrice.value > 0)
-
-function formatPrice(value: number) {
-    return `${value.toFixed(2)} €`
-}
 
 const statRows = computed(() => {
     if (!card.value) return []
@@ -69,54 +63,63 @@ function setDetailsRoute(setName: string) {
     return `/set/${encodeURIComponent(setName)}`
 }
 
-async function addCardToCart() {
-    if (!card.value || !canBuyCard.value) return
-
-    addingToCart.value = true
-
-    try {
-        await InvoiceService.addCardToCart(card.value.id)
-        alert('Card added to cart.')
-    } catch (e) {
-        alert('You must be logged in to add cards to cart.')
-    } finally {
-        addingToCart.value = false
-    }
-}
-
 async function loadCard() {
+    const id = cardId.value
+    card.value = undefined
+    featuredDecks.value = []
+    sets.value = []
+    setPagination.currentPage.value = 1
+    setPagination.totalResults.value = 0
     loading.value = true
 
     try {
-        const [cardRsp, decksRsp] = await Promise.all([
-            CardService.getCardById(cardId.value),
-            CardService.getDecksByCard(cardId.value, 3)
-        ])
-
-        card.value = cardRsp.data
-        featuredDecks.value = decksRsp.data.decks ?? []
-        setPagination.currentPage.value = 1
-        await loadSets()
+        const { data } = await CardService.getCardById(id)
+        if (id !== cardId.value) return
+        card.value = data
+    } catch {
+        return
     } finally {
-        loading.value = false
+        if (id === cardId.value) loading.value = false
     }
 }
 
-async function loadSets() {
-    setsLoading.value = true
+watch(card, async (currentCard, _, onCleanup) => {
+    if (!currentCard) return
+    let active = true
+    onCleanup(() => { active = false })
+    decksLoading.value = true
+    decksError.value = false
 
     try {
-        const rsp = await CardService.getSetsByCard(cardId.value, setPagination.pageSize, setPagination.offset.value)
-
-        sets.value = rsp.data.sets ?? []
-        setPagination.totalResults.value = rsp.data.total ?? rsp.data.count ?? sets.value.length
+        const { data } = await CardService.getDecksByCard(currentCard.id, 3)
+        if (active) featuredDecks.value = data.decks
+    } catch {
+        if (active) decksError.value = true
     } finally {
-        setsLoading.value = false
+        if (active) decksLoading.value = false
     }
-}
+})
+
+watch([card, setPagination.currentPage], async ([currentCard, page], _, onCleanup) => {
+    if (!currentCard) return
+    let active = true
+    onCleanup(() => { active = false })
+    setsLoading.value = true
+    setsError.value = false
+
+    try {
+        const { data } = await CardService.getSetsByCard(currentCard.id, page - 1, setPagination.pageSize)
+        if (!active) return
+        sets.value = data.sets
+        setPagination.totalResults.value = data.count
+    } catch {
+        if (active) setsError.value = true
+    } finally {
+        if (active) setsLoading.value = false
+    }
+})
 
 watch(() => route.params.id, loadCard)
-watch(setPagination.currentPage, loadSets)
 
 onMounted(loadCard)
 </script>
@@ -142,24 +145,6 @@ onMounted(loadCard)
                             <span class="card-kicker">Yu-Gi-Oh! Card</span>
                             <h1>{{ card.name }}</h1>
                             <p class="card-type mb-4">{{ card.type }}</p>
-                        </div>
-
-                        <div class="single-purchase">
-                            <span v-if="canBuyCard" class="single-price">
-                                {{ formatPrice(cardPrice) }}
-                            </span>
-                            <span v-else class="single-price unavailable">
-                                Price unavailable
-                            </span>
-
-                            <button
-                                class="btn btn-success btn-sm single-cart-button"
-                                :disabled="!canBuyCard || addingToCart"
-                                title="Add card to cart"
-                                @click="addCardToCart"
-                            >
-                                <i class="fa-solid fa-cart-plus"></i>
-                            </button>
                         </div>
                     </div>
 
@@ -193,7 +178,12 @@ onMounted(loadCard)
                     </div>
                 </div>
 
-                <div v-if="featuredDecks.length > 0" class="row g-3 justify-content-center">
+                <div v-if="decksLoading" class="related-loading">
+                    <Loading />
+                </div>
+                <p v-else-if="decksError" class="text-center text-danger" role="alert">Could not load decks for this card.</p>
+
+                <div v-else-if="featuredDecks.length > 0" class="row g-3 justify-content-center">
                     <div v-for="deck in featuredDecks" :key="deck.id" class="col-12 col-lg-4">
                         <DeckPreviewCard :deck="deck" date-label="Updated" />
                     </div>
@@ -214,12 +204,14 @@ onMounted(loadCard)
                     </div>
                 </div>
 
-                <div v-if="setsLoading" class="sets-loading">
+                <div v-if="setsLoading" class="related-loading">
                     <Loading />
                 </div>
 
+                <p v-else-if="setsError" class="text-center text-danger" role="alert">Could not load sets for this card.</p>
+
                 <div v-else-if="sets.length > 0" class="row g-3 justify-content-center">
-                    <div v-for="set in sets" :key="set.setName" class="col-12 col-sm-6 col-xl-3">
+                    <div v-for="set in sets" :key="set.id" class="col-12 col-sm-6 col-xl-3">
                         <RouterLink
                             :to="setDetailsRoute(set.setName)"
                             class="set-card h-100"
@@ -339,35 +331,6 @@ onMounted(loadCard)
     color: #475569;
     font-size: 1rem;
     font-weight: 600;
-}
-
-.single-purchase {
-    align-items: center;
-    display: flex;
-    flex: 0 0 auto;
-    gap: 0.55rem;
-    padding-top: 0.2rem;
-}
-
-.single-price {
-    color: #172033;
-    font-size: 0.95rem;
-    font-weight: 800;
-    white-space: nowrap;
-}
-
-.single-price.unavailable {
-    color: #64748b;
-    font-size: 0.82rem;
-    font-weight: 600;
-}
-
-.single-cart-button {
-    align-items: center;
-    display: inline-flex;
-    height: 34px;
-    justify-content: center;
-    width: 38px;
 }
 
 .stat-grid {
@@ -535,7 +498,7 @@ onMounted(loadCard)
     min-height: 300px;
 }
 
-.sets-loading {
+.related-loading {
     align-items: center;
     display: flex;
     justify-content: center;
@@ -558,10 +521,6 @@ onMounted(loadCard)
     .card-title-row {
         flex-direction: column;
         gap: 0.4rem;
-    }
-
-    .single-purchase {
-        padding-top: 0;
     }
 
     .stat-grid {

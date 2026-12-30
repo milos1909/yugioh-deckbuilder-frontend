@@ -15,6 +15,7 @@ defineEmits<{
     <div class="pagination-controls">
         <button
             class="btn btn-outline-primary btn-sm"
+            aria-label="Previous page"
             @click="$emit('previous')"
             :disabled="currentPage === 1"
         >
@@ -27,6 +28,7 @@ defineEmits<{
 
         <button
             class="btn btn-outline-primary btn-sm"
+            aria-label="Next page"
             @click="$emit('next')"
             :disabled="currentPage >= totalPages"
         >

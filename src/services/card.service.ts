@@ -1,54 +1,54 @@
-import { ApiService } from "./api.service";
+import type { CardModel, CardPage } from '@/models/card.model'
+import type { DeckSummaryModel } from '@/models/deck.model'
+import type { SetPage } from '@/models/set.model'
+import { ApiService } from './api.service'
 
 export class CardService {
-    static async getCards(search: string, limit: number, offset: number, filters: any = {}) { 
-        const params = new URLSearchParams()
-
-        params.set('name', search)
-        params.set('limit', String(limit))
-        params.set('offset', String(offset))
-
+    static getCards(searchTerm: string, pageNumber: number, pageSize: number,
+                    filters: Record<string, string | number | undefined>) {
+        const params = new URLSearchParams({
+            searchTerm: searchTerm.trim(),
+            pageNumber: String(pageNumber),
+            pageSize: String(pageSize)
+        })
         for (const [key, value] of Object.entries(filters)) {
-            if (value !== undefined && value !== null && value !== '') params.set(key, String(value))
+            if (value !== undefined) params.set(key, String(value))
         }
-
-        return await ApiService.useAxios(`/card?${params.toString()}`, 'get', {}, 'none')
+        return ApiService.useAxios<CardPage>(`/card/get-page-list?${params}`, 'get', undefined, 'none')
     }
 
-    static async getCardById(id: number) {
-        return await ApiService.useAxios(`/card/${id}`, 'get', {}, 'none')
+    static getCardById(id: number) {
+        return ApiService.useAxios<CardModel>(`/card/${id}`, 'get', undefined, 'none')
     }
 
-    static async getCardTypes() {
-        return await ApiService.useAxios('/card/types', 'get', {}, 'none')
+    static getCardTypes() {
+        return ApiService.useAxios<string[]>('/card/types', 'get', undefined, 'none')
     }
 
-    static async getCardArchetypes() {
-        return await ApiService.useAxios('/card/archetypes', 'get', {}, 'none')
+    static getCardArchetypes() {
+        return ApiService.useAxios<string[]>('/card/archetypes', 'get', undefined, 'none')
     }
 
-    static async getCardRaces(type: string) {
-        return await ApiService.useAxios(`/card/races?type=${encodeURIComponent(type)}`, 'get', {}, 'none')
+    static getCardRaces(type: string) {
+        return ApiService.useAxios<string[]>(`/card/races?type=${encodeURIComponent(type)}`, 'get', undefined, 'none')
     }
 
-    static async getCardAttributes() {
-        return await ApiService.useAxios('/card/attributes', 'get', {}, 'none')
+    static getCardAttributes() {
+        return ApiService.useAxios<string[]>('/card/attributes', 'get', undefined, 'none')
     }
 
-    static async getDecksByCard(cardId: number, limit: number) { 
+    static getDecksByCard(cardId: number, limit: number) {
+        return ApiService.useAxios<{ decks: DeckSummaryModel[] }>(
+            `/card/${cardId}/decks?limit=${limit}`, 'get', undefined, 'none'
+        )
+    }
+
+    static getSetsByCard(cardId: number, pageNumber: number, pageSize: number) {
         const params = new URLSearchParams({
-            limit: String(limit)
+            pageNumber: String(pageNumber),
+            pageSize: String(pageSize)
         })
 
-        return await ApiService.useAxios(`/card/${encodeURIComponent(cardId)}/decks?${params.toString()}`, 'get', {}, 'none')
-    }
-
-    static async getSetsByCard(cardId: number, limit: number, offset: number) { 
-        const params = new URLSearchParams({
-            limit: String(limit),
-            offset: String(offset)
-        })
-
-        return await ApiService.useAxios(`/card/${encodeURIComponent(cardId)}/sets?${params.toString()}`, 'get', {}, 'none')
+        return ApiService.useAxios<SetPage>(`/card/${cardId}/sets?${params}`, 'get', undefined, 'none')
     }
 }

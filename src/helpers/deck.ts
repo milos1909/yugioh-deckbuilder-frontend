@@ -1,5 +1,23 @@
 import type { CardModel } from '@/models/card.model'
-import type { DeckCardModel } from '@/models/deck.model'
+import type { DeckCardInput, DeckCardModel, DeckZone } from '@/models/deck.model'
+
+export function expandSection(entries: DeckCardModel[], section: DeckZone): CardModel[] {
+    return entries
+        .filter(entry => entry.section === section)
+        .flatMap(entry => Array<CardModel>(entry.quantity).fill(entry.card))
+}
+
+export function groupSection(cards: CardModel[], section: DeckZone): DeckCardInput[] {
+    const quantities = new Map<number, number>()
+    for (const card of cards) {
+        quantities.set(card.id, (quantities.get(card.id) ?? 0) + 1)
+    }
+    return Array.from(quantities, ([cardId, quantity]) => ({ cardId, section, quantity }))
+}
+
+export function isExtraDeckCard(card: CardModel) {
+    return /Fusion|Synchro|XYZ|Link/i.test(card.type)
+}
 
 function cardSortGroup(card: CardModel) {
     if (card.type === 'Spell Card') return 1
@@ -29,16 +47,6 @@ export function compareDeckCards(a: CardModel, b: CardModel) {
 
 export function sortCardsForDeck(cards: CardModel[]) {
     return [...cards].sort(compareDeckCards)
-}
-
-export function sortDeckCardModels(deckCards: DeckCardModel[]) {
-    return [...deckCards].sort((a, b) => compareDeckCards(a.card, b.card))
-}
-
-export function getDeckTotalPrice(cards: CardModel[]) {
-    return cards.reduce((total, card) => {
-        return total + Number(card.cardmarketPrice ?? 0)
-    }, 0)
 }
 
 export function getMainDeckTypeCounts(cards: CardModel[]) {

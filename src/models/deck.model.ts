@@ -10,10 +10,19 @@ export const DECK_TYPE_LABELS: Record<DeckType, string> = {
     anime: 'Anime Deck'
 }
 
-export interface DeckCardModel {
-    id: number
+export interface DeckCardInput {
     cardId: number
-    type: DeckZone
+    section: DeckZone
+    quantity: number
+}
+
+export interface DeckRequest {
+    name: string
+    cards: DeckCardInput[]
+}
+
+export interface DeckCardModel extends DeckCardInput {
+    id: number
     card: CardModel
 }
 
@@ -27,6 +36,12 @@ export interface DeckSummaryModel {
     updatedAt: string | null
     type?: DeckType
     viewCount: number
+}
+
+export interface DeckPage {
+    decks: DeckSummaryModel[]
+    totalElements: number
+    totalPages: number
 }
 
 export interface DeckModel extends DeckSummaryModel {

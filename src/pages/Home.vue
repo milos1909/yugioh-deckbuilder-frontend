@@ -26,7 +26,7 @@ const sections: HomeSection[] = [
     {
         title: 'Search The Card Catalogue',
         text: 'Move through the card library with fast search, useful filters, and hover previews that keep card details close.',
-        image: '/monsters_banner.jpg',
+        image: '/yugi_kaiba_white_banner.jpg',
         align: 'end',
         buttonText: 'Explore Cards',
         route: '/card-catalogue'
@@ -38,14 +38,6 @@ const sections: HomeSection[] = [
         align: 'start',
         buttonText: 'Start Building',
         route: '/deckbuilder'
-    },
-    {
-        title: 'Shop Sealed Sets',
-        text: 'Browse Yu-Gi-Oh! sets, compare releases, and add sealed products to your collection.',
-        image: '/yugi_kaiba_white_banner.jpg',
-        align: 'end',
-        buttonText: 'Visit Set Shop',
-        route: '/shop'
     }
 ]
 </script>

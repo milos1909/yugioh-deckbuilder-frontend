@@ -3,12 +3,9 @@ import { createRouter, createWebHistory } from 'vue-router'
 import Login from '@/pages/Login.vue'
 import Signup from '@/pages/Signup.vue'
 import Verify from '@/pages/Verify.vue'
-import Cart from '@/pages/Cart.vue'
 import User from '@/pages/User.vue'
-import Invoice from '@/pages/Invoice.vue'
 import CardDetails from '@/pages/CardDetails.vue'
 import SetDetails from '@/pages/SetDetails.vue'
-import SetShop from '@/pages/SetShop.vue'
 import CardCatalogue from '@/pages/CardCatalogue.vue'
 import DeckBuilder from '@/pages/DeckBuilder.vue'
 import DeckDetails from '@/pages/DeckDetails.vue'
@@ -43,13 +40,6 @@ const router = createRouter({
       component: DeckDetails,
       meta: {
         title: 'Deck Details'
-      }
-    },
-    {
-      path: '/shop',
-      component: SetShop,
-      meta: {
-        title: 'Shop'
       }
     },
     {
@@ -95,24 +85,10 @@ const router = createRouter({
       }
     },
     {
-      path: '/cart',
-      component: Cart,
-      meta: {
-        title: 'Cart'
-      }
-    },
-    {
       path: '/user',
       component: User,
       meta: {
         title: 'User Profile'
-      }
-    },
-    {
-      path: '/invoice/:id',
-      component: Invoice,
-      meta: {
-        title: 'Invoice details'
       }
     },
     {

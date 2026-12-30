@@ -1,20 +1,21 @@
+const imageBase = `${(import.meta.env.VITE_API_URL || 'http://localhost:8080').replace(/\/$/, '')}/images`
+
 export function getSetImage(setCode: string) {
-    return `http://localhost:3300/images/sets/${setCode}.jpg`
+    return `${imageBase}/sets/${encodeURIComponent(setCode)}.jpg`
 }
 
 export function getCardImage(id: number) {
-    return `http://localhost:3300/images/cards/${id}.jpg`
+    return `${imageBase}/cards/${id}.jpg`
 }
 
 export function getCroppedCardImage(id: number) {
-    return `http://localhost:3300/images/cards_cropped/${id}.jpg`
+    return `${imageBase}/cards_cropped/${id}.jpg`
 }
 
 export function setFallbackImage(event: Event) {
     const img = event.target as HTMLImageElement
 
-    img.onerror = null
-    img.src = '/back_high.jpg'
+    if (img.getAttribute('src') !== '/back_high.jpg') img.src = '/back_high.jpg'
 }
 
 

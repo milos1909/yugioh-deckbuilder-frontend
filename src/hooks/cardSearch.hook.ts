@@ -6,6 +6,8 @@ import { usePagination } from "./pagination.hook"
 export function useCardSearch(pagination: ReturnType<typeof usePagination>) {
     const cards = ref<CardModel[]>([])
     const loading = ref(false)
+    const searchError = ref('')
+    let latestSearch = 0
 
     const search = ref('')
     const selectedType = ref('')
@@ -24,9 +26,9 @@ export function useCardSearch(pagination: ReturnType<typeof usePagination>) {
     const archetypes = ref<string[]>([])
     const races = ref<string[]>([])
     const attributes = ref<string[]>([])
-    const levels = computed(() => Array.from({ length: 12 }, (_, index) => index + 1))
+    const levels = computed(() => Array.from({ length: 14 }, (_, index) => index))
     const linkValues = computed(() => Array.from({ length: 6 }, (_, index) => index + 1))
-    const scales = computed(() => Array.from({ length: 13 }, (_, index) => index))
+    const scales = computed(() => Array.from({ length: 14 }, (_, index) => index))
 
     const hasSelectedType = computed(() => selectedType.value !== '')
     const isMonster = computed(() => selectedType.value.includes('Monster'))
@@ -49,15 +51,24 @@ export function useCardSearch(pagination: ReturnType<typeof usePagination>) {
 
     
     async function loadCards() {
+        const request = ++latestSearch
         loading.value = true
+        searchError.value = ''
 
         try {
-            const rsp = await CardService.getCards(search.value, pagination.pageSize, pagination.offset.value, activeFilters())
-
-            cards.value = rsp.data.cards
-            pagination.totalResults.value = rsp.data.count  
+            const { data } = await CardService.getCards(
+                search.value, pagination.currentPage.value - 1, pagination.pageSize, activeFilters()
+            )
+            if (request !== latestSearch) return
+            cards.value = data.cards
+            pagination.totalResults.value = data.totalElements
+        } catch {
+            if (request !== latestSearch) return
+            cards.value = []
+            pagination.totalResults.value = 0
+            searchError.value = 'Could not load cards. Please try again.'
         } finally {
-            loading.value = false
+            if (request === latestSearch) loading.value = false
         }
     }
 
@@ -98,13 +109,14 @@ export function useCardSearch(pagination: ReturnType<typeof usePagination>) {
     async function loadRaces() {
         races.value = []
 
-        if (!selectedType.value) return
+        const type = selectedType.value
+        if (!type) return
 
         try {
-            const rsp = await CardService.getCardRaces(selectedType.value)
-            races.value = rsp.data
+            const rsp = await CardService.getCardRaces(type)
+            if (type === selectedType.value) races.value = rsp.data
         } catch (e) {
-            races.value = []
+            if (type === selectedType.value) races.value = []
         }
     }
 
@@ -127,7 +139,7 @@ export function useCardSearch(pagination: ReturnType<typeof usePagination>) {
         selectedLinkval.value = ''
         selectedScale.value = ''
         selectedSortBy.value = ''
-        selectedSortDirection.value = 'DESC'
+        selectedSortDirection.value = 'ASC'
         showAdvancedFilters.value = false
         races.value = []
         
@@ -150,6 +162,7 @@ export function useCardSearch(pagination: ReturnType<typeof usePagination>) {
     return {
         cards,
         loading,
+        searchError,
         search,
         selectedType,
         selectedArchetype,

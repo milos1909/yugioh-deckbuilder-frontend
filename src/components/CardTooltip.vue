@@ -44,12 +44,6 @@ const releaseDate = computed(() => {
   return formatDisplayDate(props.card.tcgDate, '')
 })
 
-const cardPrice = computed(() => {
-  const price = Number(props.card.cardmarketPrice ?? 0)
-
-  return price > 0 ? price.toFixed(2) : ''
-})
-
 function hideBrokenIcon(event: Event) {
   const image = event.target as HTMLImageElement
   image.style.display = 'none'
@@ -89,10 +83,7 @@ function hideTooltip() {
       <div class="tooltip-media">
         <img class="tooltip-image" :src="getCardImage(card.id)" :alt="card.name" @error="setFallbackImage" />
 
-        <div v-if="cardPrice || releaseDate" class="tooltip-market-meta">
-          <span v-if="cardPrice">{{ cardPrice }} €</span>
-          <span v-if="releaseDate">{{ releaseDate }}</span>
-        </div>
+        <div v-if="releaseDate" class="tooltip-release-date">{{ releaseDate }}</div>
       </div>
 
       <div class="tooltip-details">
@@ -161,18 +152,12 @@ function hideTooltip() {
   width: 100%;
 }
 
-.tooltip-market-meta {
-  color: #cbd5e1;
-  display: grid;
+.tooltip-release-date {
+  color: #ffffff;
   font-size: 0.78rem;
   font-weight: 700;
-  gap: 0.15rem;
   line-height: 1.2;
   text-align: center;
-}
-
-.tooltip-market-meta span:first-child {
-  color: #ffffff;
 }
 
 .tooltip-details {

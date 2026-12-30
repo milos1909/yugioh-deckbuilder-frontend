@@ -32,21 +32,9 @@
               Card Catalogue
             </RouterLink>
           </li>
-          <li class="nav-item">
-            <RouterLink class="nav-link" to="/shop">
-              <i class="fa-solid fa-basket-shopping"></i>
-              Set Shop
-            </RouterLink>
-          </li>
         </ul>
         <ul class="navbar-nav ms-auto gap-2">
         <template v-if="auth">
-          <li class="nav-item">
-            <RouterLink class="nav-link" to="/cart">
-              <i class="fa-solid fa-cart-shopping"></i>
-              Cart
-            </RouterLink>
-          </li>
           <li class="nav-item">
             <RouterLink class="nav-link" to="/user">
               <i class="fa-solid fa-user"></i>

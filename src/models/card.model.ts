@@ -1,19 +1,21 @@
-import type { SetModel } from "./set.model"
-
 export interface CardModel {
     id: number
     name: string
     type: string
     description: string
-    atk?: number
-    def?: number
-    level?: number
+    atk?: number | null
+    def?: number | null
+    level?: number | null
     race: string 
-    attribute?: string
-    archetype?: string
-    scale?: number
-    linkval?: number
+    attribute?: string | null
+    archetype?: string | null
+    scale?: number | null
+    linkval?: number | null
     tcgDate?: string | null
-    cardmarketPrice: string
-    card_sets: SetModel[]
+}
+
+export interface CardPage {
+    cards: CardModel[]
+    totalPages: number
+    totalElements: number
 }

@@ -1,14 +1,14 @@
 <script lang="ts" setup>
 import DeckPreviewCard from '@/components/DeckPreviewCard.vue'
 import Loading from '@/components/Loading.vue'
-import { formatDisplayDate } from '@/helpers/date'
+import PaginationControls from '@/components/PaginationControls.vue'
 import { useAuth } from '@/hooks/auth.hook'
-import type { InvoiceModel } from '@/models/invoice.model'
+import { usePagination } from '@/hooks/pagination.hook'
 import type { UserModel } from '@/models/user.model'
 import type { DeckSummaryModel } from '@/models/deck.model'
 import { DeckService } from '@/services/deck.service'
 import { UserService } from '@/services/user.service'
-import { computed, onMounted, ref } from 'vue'
+import { ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 const router = useRouter()
@@ -19,27 +19,32 @@ const loading = ref(true)
 const loadError = ref(false)
 const deletingDeckId = ref<number | null>(null)
 
-const decks = computed(() => user.value?.decks ?? [])
-const invoices = computed(() => user.value?.invoices ?? [])
-const totalSpent = computed(() =>
-    invoices.value.reduce((total, invoice) => total + getInvoiceTotal(invoice), 0)
-)
+const decks = ref<DeckSummaryModel[]>([])
+const { pageSize, currentPage, totalResults, totalPages, nextPage, previousPage } = usePagination(12)
 
-function getInvoiceTotal(invoice: InvoiceModel) {
-    return (invoice.invoiceItems ?? []).reduce((total, item) => {
-        return total + item.pricePerItem * item.count
-    }, 0)
-}
+async function loadProfile() {
+    const session = auth.value
+    if (!session) {
+        await router.replace('/login')
+        return
+    }
 
-function getInvoiceItemCount(invoice: InvoiceModel) {
-    return (invoice.invoiceItems ?? []).reduce((total, item) => total + item.count, 0)
-}
-
-function formatCurrency(value: number) {
-    return new Intl.NumberFormat('en-IE', {
-        style: 'currency',
-        currency: 'EUR'
-    }).format(value)
+    loading.value = true
+    loadError.value = false
+    try {
+        const [profile, page] = await Promise.all([
+            user.value ?? UserService.getProfile().then(response => response.data),
+            DeckService.getMyDecks(currentPage.value - 1, pageSize)
+        ])
+        if (session !== auth.value) return
+        user.value = profile
+        decks.value = page.data.decks
+        totalResults.value = page.data.totalElements
+    } catch {
+        loadError.value = true
+    } finally {
+        loading.value = false
+    }
 }
 
 async function deleteDeck(deck: DeckSummaryModel) {
@@ -50,7 +55,11 @@ async function deleteDeck(deck: DeckSummaryModel) {
 
     try {
         await DeckService.deleteDeck(deck.id)
-        user.value.decks = user.value.decks.filter(userDeck => userDeck.id !== deck.id)
+        if (decks.value.length === 1 && currentPage.value > 1) {
+            previousPage()
+        } else {
+            await loadProfile()
+        }
     } catch {
         alert('Deck could not be deleted.')
     } finally {
@@ -58,21 +67,12 @@ async function deleteDeck(deck: DeckSummaryModel) {
     }
 }
 
-onMounted(async () => {
-    if (!auth.value) {
-        await router.replace('/login')
-        return
-    }
-
-    try {
-        const rsp = await UserService.getProfile()
-        user.value = rsp.data
-    } catch {
-        loadError.value = true
-    } finally {
-        loading.value = false
-    }
+watch(auth, () => {
+    user.value = null
+    decks.value = []
+    currentPage.value = 1
 })
+watch([auth, currentPage], loadProfile, { immediate: true })
 </script>
 
 <template>
@@ -85,7 +85,8 @@ onMounted(async () => {
             <div class="text-center">
                 <i class="fa-solid fa-circle-exclamation state-icon"></i>
                 <h1 class="h4 fw-bold">Profile could not be loaded</h1>
-                <p class="text-secondary mb-0">Please refresh the page and try again.</p>
+                <p class="text-secondary mb-0">Please try again.</p>
+                <button class="btn btn-outline-primary btn-sm mt-3" @click="loadProfile">Retry</button>
             </div>
         </div>
 
@@ -103,19 +104,9 @@ onMounted(async () => {
                         </div>
                     </div>
 
-                    <div class="profile-stats">
-                        <div class="profile-stat">
-                            <strong>{{ decks.length }}</strong>
-                            <span>Decks</span>
-                        </div>
-                        <div class="profile-stat">
-                            <strong>{{ invoices.length }}</strong>
-                            <span>Invoices</span>
-                        </div>
-                        <div class="profile-stat">
-                            <strong>{{ formatCurrency(totalSpent) }}</strong>
-                            <span>Total spent</span>
-                        </div>
+                    <div class="profile-stat">
+                        <strong>{{ totalResults }}</strong>
+                        <span>Decks</span>
                     </div>
                 </div>
             </section>
@@ -154,55 +145,16 @@ onMounted(async () => {
                             <p class="text-secondary mb-0">Your saved decks will appear here.</p>
                         </div>
                     </div>
-                </section>
 
-                <section class="profile-section">
-                    <div class="section-heading">
-                        <div>
-                            <p class="section-label mb-1">Purchase history</p>
-                            <h2 class="h4 fw-bold mb-0">Invoices</h2>
-                        </div>
-                    </div>
-
-                    <div v-if="invoices.length" class="invoice-table-wrap">
-                        <table class="table invoice-table align-middle mb-0">
-                            <thead>
-                                <tr>
-                                    <th>Invoice</th>
-                                    <th>Paid at</th>
-                                    <th>Items</th>
-                                    <th class="text-end">Total</th>
-                                    <th class="invoice-action-column"><span class="visually-hidden">Open</span></th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr v-for="invoice in invoices" :key="invoice.id">
-                                    <td class="fw-semibold">#{{ String(invoice.id).padStart(6, '0') }}</td>
-                                    <td>{{ formatDisplayDate(invoice.pursTime) }}</td>
-                                    <td>{{ getInvoiceItemCount(invoice) }}</td>
-                                    <td class="text-end fw-bold">{{ formatCurrency(getInvoiceTotal(invoice)) }}</td>
-                                    <td class="text-end">
-                                        <RouterLink
-                                            :to="`/invoice/${invoice.id}`"
-                                            class="btn btn-outline-primary btn-sm invoice-link"
-                                            :aria-label="`Open invoice ${invoice.id}`"
-                                            title="Open invoice"
-                                        >
-                                            <i class="fa-solid fa-arrow-right"></i>
-                                        </RouterLink>
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-
-                    <div v-else class="empty-section">
-                        <i class="fa-solid fa-file-invoice"></i>
-                        <div>
-                            <h3 class="h6 fw-bold mb-1">No invoices yet</h3>
-                            <p class="text-secondary mb-0">Completed purchases will appear here.</p>
-                        </div>
-                    </div>
+                    <PaginationControls
+                        v-if="totalPages > 1"
+                        class="mt-4"
+                        :current-page="currentPage"
+                        :total-pages="totalPages"
+                        :total-results="totalResults"
+                        @previous="previousPage"
+                        @next="nextPage"
+                    />
                 </section>
             </main>
         </template>
@@ -270,11 +222,6 @@ onMounted(async () => {
     text-transform: uppercase;
 }
 
-.profile-stats {
-    align-items: stretch;
-    display: flex;
-}
-
 .profile-stat {
     border-left: 1px solid #dfe4ec;
     display: flex;
@@ -298,12 +245,6 @@ onMounted(async () => {
     padding-top: 2rem;
 }
 
-.profile-section + .profile-section {
-    border-top: 1px solid #dfe4ec;
-    margin-top: 2.5rem;
-    padding-top: 2.5rem;
-}
-
 .section-heading {
     align-items: center;
     display: flex;
@@ -316,14 +257,6 @@ onMounted(async () => {
     display: grid;
     gap: 1rem;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-.paid-badge {
-    align-items: center;
-    display: inline-flex;
-    font-size: 0.75rem;
-    font-weight: 700;
-    gap: 0.35rem;
 }
 
 .empty-section {
@@ -342,60 +275,7 @@ onMounted(async () => {
     font-size: 1.5rem;
 }
 
-.invoice-table-wrap {
-    background: #ffffff;
-    border: 1px solid #dfe4ec;
-    border-radius: 6px;
-    overflow-x: auto;
-}
-
-.invoice-table th,
-.invoice-table td {
-    padding: 0.9rem 1rem;
-    white-space: nowrap;
-}
-
-.invoice-table thead th {
-    background: #f8fafc;
-    color: #64748b;
-    font-size: 0.75rem;
-    text-transform: uppercase;
-}
-
-.invoice-action-column {
-    width: 54px;
-}
-
-.paid-badge {
-    background: #dcfce7;
-    border-radius: 4px;
-    color: #166534;
-    padding: 0.25rem 0.5rem;
-}
-
-.invoice-link {
-    align-items: center;
-    display: inline-flex;
-    height: 30px;
-    justify-content: center;
-    padding: 0;
-    width: 32px;
-}
-
 @media (max-width: 991.98px) {
-    .profile-overview-inner {
-        align-items: flex-start;
-        flex-direction: column;
-    }
-
-    .profile-stats {
-        width: 100%;
-    }
-
-    .profile-stat {
-        flex: 1;
-    }
-
     .deck-list {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
@@ -408,18 +288,16 @@ onMounted(async () => {
         padding-right: 1rem;
     }
 
-    .profile-stats {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+    .profile-overview-inner {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 1rem;
     }
 
     .profile-stat {
-        min-width: 0;
-        padding: 0.5rem 0.75rem;
-    }
-
-    .profile-stat:last-child {
-        grid-column: 1 / -1;
+        display: block;
+        border: 0;
+        padding: 0;
     }
 
     .deck-list {

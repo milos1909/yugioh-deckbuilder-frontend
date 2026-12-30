@@ -22,6 +22,7 @@ const {
 const {
     cards,
     loading,
+    searchError,
     search,
     selectedType,
     selectedArchetype,
@@ -65,8 +66,7 @@ watch(selectedType, async () => {
 watch(currentPage, loadCards)
 
 onMounted(async () => {
-    await loadFilterOptions()
-    await loadCards()
+    await Promise.all([loadFilterOptions(), loadCards()])
 })
 </script>
 
@@ -87,7 +87,7 @@ onMounted(async () => {
                             <i class="fa-solid fa-magnifying-glass"></i>
                         </span>
                         <input v-model="search" @keyup.enter="applyFilters" type="text" class="form-control" placeholder="Search cards...">
-                        <button class="btn btn-primary" @click="applyFilters">
+                        <button class="btn btn-primary" aria-label="Search cards" @click="applyFilters">
                             <i class="fa-solid fa-arrow-right"></i>
                         </button>
                     </div>
@@ -198,10 +198,14 @@ onMounted(async () => {
             </div>
 
             <div class="catalogue-results">
-                <div class="catalogue-grid" v-if="cards.length > 0">
+                <div v-if="searchError" class="alert alert-danger" role="alert">
+                    {{ searchError }}
+                    <button class="btn btn-link" @click="loadCards">Retry</button>
+                </div>
+                <div class="catalogue-grid" v-else-if="cards.length > 0">
                     <CardTooltip v-for="card in cards" :key="card.id" :card="card">
                         <RouterLink :to="`/card/${card.id}`" class="card-link">
-                            <img :src="getCardImage(card.id)" :alt="card.name" class="card-image" @error="setFallbackImage">
+                            <img :src="getCardImage(card.id)" :alt="card.name" class="card-image" loading="lazy" fetchpriority="low" @error="setFallbackImage">
                         </RouterLink>
                     </CardTooltip>
                 </div>

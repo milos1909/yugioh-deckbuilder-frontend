@@ -1,19 +1,10 @@
-import { ApiService } from "./api.service";
+import type { SetDetailsResponse } from '@/models/set.model'
+import { ApiService } from './api.service'
 
 export class SetService {
-    static async getSets(name: string, sortDirection: 'ASC' | 'DESC', maxPrice: number, limit: number, offset: number) { 
-        const params = new URLSearchParams({
-            name,
-            sortDirection,
-            maxPrice: String(maxPrice),
-            limit: String(limit),
-            offset: String(offset)
-        })
-
-        return await ApiService.useAxios(`/set?${params.toString()}`, 'get', {}, 'none')
-    }
-
-    static async getSetByName(setName: string) {
-        return await ApiService.useAxios(`/set/${encodeURIComponent(setName)}`, 'get', {}, 'none')
+    static getSetByName(setName: string) {
+        const name = encodeURIComponent(setName)
+        const url = setName.includes('/') || setName.includes(';') ? `/set?name=${name}` : `/set/${name}`
+        return ApiService.useAxios<SetDetailsResponse>(url, 'get', undefined, 'none')
     }
 }
